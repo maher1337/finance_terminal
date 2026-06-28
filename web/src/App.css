@@ -1,0 +1,71 @@
+.terminal {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  color: var(--text-bright);
+  font-size: var(--fs-sm);
+  letter-spacing: 0.12em;
+  font-weight: 600;
+}
+
+.conn {
+  font-size: var(--fs-xs);
+}
+.conn--ok {
+  color: var(--up);
+}
+.conn--err {
+  color: var(--down);
+}
+.conn--dim {
+  color: var(--text-dim);
+}
+
+.cmdbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.prompt {
+  color: var(--accent);
+}
+
+.cmdinput {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-md);
+}
+.cmdinput::placeholder {
+  color: var(--text-dim);
+}
+
+.workspace {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+.placeholder {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}

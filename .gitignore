@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Builds
+web/dist/
+server/bin/
+
+# Test / coverage
+coverage/
+*.out
+
+# Environment / secrets
+.env
+.env.local
+*.local
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Logs
+*.log

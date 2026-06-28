@@ -1,0 +1,49 @@
+/* Design tokens — dense, dark-by-default, keyboard-first terminal aesthetic.
+   Minimalist: a small token set, monospace-leaning, no decoration. */
+:root {
+  --bg: #0a0e14;
+  --bg-panel: #0f141c;
+  --bg-elevated: #161d28;
+  --border: #1f2733;
+  --text: #c7d0db;
+  --text-dim: #6b7785;
+  --text-bright: #e8eef5;
+  --accent: #4da3ff;
+  --up: #3fb950;
+  --down: #f85149;
+  --warn: #d29922;
+
+  --font-mono: "SF Mono", "JetBrains Mono", "Menlo", "Consolas", ui-monospace, monospace;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-md);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--accent);
+}

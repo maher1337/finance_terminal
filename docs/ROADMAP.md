@@ -1,0 +1,170 @@
+# Product Roadmap — Finance Terminal
+
+A Bloomberg-style finance terminal: dense, keyboard-driven, real-time. This document is the
+single source of truth for **what** we're building and **in what order**. It is intentionally
+sequenced so each phase is shippable and builds on the last.
+
+**Legend:** `[ ]` not started · `[~]` in progress · `[x]` done
+**Priority:** P0 = must-have for that phase · P1 = should-have · P2 = nice-to-have
+
+---
+
+## Phase 0 — Foundations
+
+Goal: a running skeleton, end-to-end, with CI and the architecture in place. No real features yet.
+
+- [x] **P0** Monorepo scaffold (`/web`, `/server`, `/docs`)
+- [x] **P0** Go backend skeleton: DDD layering, composition root, health endpoint
+- [x] **P0** React + TS + Vite skeleton (strict mode), base layout shell
+- [x] **P0** PostgreSQL setup + migrations tooling (docker-compose + golang-migrate)
+- [x] **P0** CQRS command/query handler split + trivial end-to-end slice (ping query)
+- [x] **P0** Market-data **provider port** + a fake/stub adapter (no real vendor yet)
+- [x] **P0** Test harness both sides (`go test ./...`, Vitest)
+- [ ] **P0** Wire the test harness into CI (no git/CI yet — set up on first push)
+- [x] **P1** Dev environment: docker-compose (Postgres), Makefile task runner
+- [x] **P1** Structured logging (slog + request logging middleware)
+- [ ] **P1** Request tracing (correlation IDs) — deferred
+- [x] **P1** Config/secrets loading (env-based), provider API-key plumbing
+
+---
+
+## Phase 1 — Core market data (read path)
+
+Goal: look up an instrument and see a live-ish quote. First real vendor integration.
+
+- [ ] **P0** Integrate **Alpaca** market-data adapter behind the port (REST quotes/bars)
+- [ ] **P0** Domain: `Instrument`, `Ticker`, `Quote`, `Money`/`Price` value objects
+- [ ] **P0** Query: instrument lookup / symbol search
+- [ ] **P0** Query: current quote (last, bid/ask, change, % change, volume)
+- [ ] **P0** Frontend: command bar (type a ticker → load it) — the terminal's primary nav
+- [ ] **P0** Frontend: quote view (single instrument summary)
+- [ ] **P1** Provider rate-limit handling + caching layer
+- [ ] **P1** Quote auto-refresh (polling) with clear staleness indicator
+- [ ] **P2** Second provider adapter to prove swap/fallback works
+
+---
+
+## Phase 2 — Historical data & charting
+
+Goal: price history and a clean, dense chart.
+
+- [ ] **P0** Query: historical OHLCV (intraday + daily) over selectable ranges
+- [ ] **P0** Persist/cache historical series in Postgres
+- [ ] **P0** Frontend: price chart (line + candlestick), range selector (1D/5D/1M/6M/1Y/5Y)
+- [ ] **P1** Volume sub-panel
+- [ ] **P1** Chart crosshair with precise value/date readout
+- [ ] **P2** Comparison overlay (multiple instruments, normalized)
+- [ ] **P2** Basic technical indicators (SMA, EMA, RSI, MACD, Bollinger)
+
+---
+
+## Phase 3 — Watchlists & persistent state (write path)
+
+Goal: first real **commands**. Single-user, **no auth** — state is global/local to this
+instance and persisted in Postgres.
+
+- [ ] **P0** Domain aggregate: `Watchlist`
+- [ ] **P0** Commands: create/rename/delete watchlist, add/remove instrument
+- [ ] **P0** Query: watchlist with live quotes (read model)
+- [ ] **P0** Frontend: watchlist grid (sortable, dense, color-coded up/down)
+- [ ] **P1** Multiple watchlists + quick switching
+- [ ] **P1** Persist layout/preferences
+- [ ] **P2** Import/export watchlist
+
+---
+
+## Phase 4 — Multi-panel terminal workspace
+
+Goal: the "terminal" experience — multiple linked panels, keyboard-driven.
+
+- [ ] **P0** Tiling/panel layout system (split panes, resizable)
+- [ ] **P0** Keyboard command palette (Bloomberg-style function commands, e.g. `<ticker> GP`)
+- [ ] **P0** Panel linking (select an instrument → linked panels update)
+- [ ] **P1** Saveable workspace layouts
+- [ ] **P1** Per-panel instrument context
+- [ ] **P2** Tabbed workspaces
+
+---
+
+## Phase 5 — News & fundamentals
+
+Goal: context around the numbers.
+
+- [ ] **P0** News provider adapter (free source) behind a port
+- [ ] **P0** Query: headlines per instrument + global feed
+- [ ] **P0** Frontend: news panel with filtering
+- [ ] **P1** Company fundamentals: profile, key stats, financial statements
+- [ ] **P1** Frontend: fundamentals/overview panel
+- [ ] **P2** Earnings calendar
+- [ ] **P2** Economic calendar / macro indicators
+
+---
+
+## Phase 6 — Real-time streaming
+
+Goal: replace polling with push where the provider allows.
+
+- [ ] **P0** WebSocket/SSE channel from backend to client
+- [ ] **P0** Alpaca streaming adapter (IEX WebSocket feed) behind the port
+- [ ] **P0** Frontend: live-updating quotes/watchlist/chart with flash-on-change
+- [ ] **P1** Subscription management (subscribe/unsubscribe per visible panel)
+- [ ] **P1** Backpressure / reconnection handling
+- [ ] **P2** Time & sales (tick-by-tick) panel
+
+---
+
+## Phase 7 — Alerts & analytics
+
+Goal: proactive, derived insight.
+
+- [ ] **P0** Domain aggregate: `Alert` (price thresholds, % moves)
+- [ ] **P0** Commands: create/update/delete alert; alert-evaluation worker
+- [ ] **P0** Query + frontend: alert list and triggered-alert notifications
+- [ ] **P1** Portfolio tracking: positions, cost basis, P&L
+- [ ] **P1** Portfolio analytics: allocation, performance vs benchmark
+- [ ] **P2** Screener (filter the universe by criteria)
+- [ ] **P2** Options chain (if a free provider exists)
+
+---
+
+## Phase 8 — Hardening & polish
+
+Goal: production-readiness.
+
+- [ ] **P0** End-to-end / integration test suite across the stack
+- [ ] **P0** Performance budget: panel render latency, data-fetch latency
+- [ ] **P0** Provider failover + graceful degradation when a feed is down
+- [ ] **P1** Accessibility pass (keyboard nav, contrast)
+- [ ] **P1** Observability: metrics, dashboards, alerting on the backend
+- [ ] **P1** Rate-limit / cost guardrails per provider
+- [ ] **P2** Theming (beyond default dark)
+
+---
+
+## Cross-cutting (applies to every phase)
+
+- **Testing first** — no feature ships without tests (unit + integration as appropriate).
+- **Adapter discipline** — every external dependency (data, news, auth) sits behind a port.
+- **CQRS discipline** — writes are commands, reads are queries; never mix.
+- **Minimalist UI** — density over decoration; keyboard-first.
+
+---
+
+## Decisions made
+
+- [x] **No auth / no users** for now — single-user local terminal. State is global and
+      persisted in Postgres. Revisit if/when multi-user is needed (would add an auth phase
+      and scope aggregates per user).
+- [x] **Market-data provider:** **Alpaca** first (free real-time IEX WebSocket, full
+      historical bars, free news, commercial-friendly, API-key only). Adapter port keeps
+      this swappable; upgrade path is **IBKR** or **Polygon (paid)** for consolidated SIP
+      data, and optionally **Finnhub** for fundamentals.
+      _Caveat:_ Alpaca free real-time reflects the **IEX feed only** (partial volume), not
+      the consolidated last price — acceptable for MVP, upgrade via adapter later.
+- [x] **Instrument scope:** equities only at launch.
+- [x] **Real-time transport:** WebSockets.
+
+## Open questions / decisions to make
+
+- [ ] Fundamentals source (Finnhub free is basic; SEC EDGAR is fully free; FMP free tier) —
+      decide at Phase 5

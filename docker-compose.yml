@@ -1,0 +1,23 @@
+# Local development services. The application itself runs on the host (go run /
+# npm run dev); compose provides the backing infrastructure only.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: finance-terminal-db
+    environment:
+      POSTGRES_USER: terminal
+      POSTGRES_PASSWORD: terminal
+      POSTGRES_DB: terminal
+    ports:
+      # Host 55432 to avoid clashing with any local Postgres on 5432/5433.
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U terminal -d terminal"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
