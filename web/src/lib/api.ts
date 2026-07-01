@@ -8,6 +8,17 @@ export interface PingResult {
   provider: string;
 }
 
+/** Mirrors queries.QuoteResult in the Go backend. */
+export interface QuoteResult {
+  symbol: string;
+  last: number;
+  prevClose: number;
+  change: number;
+  changePercent: number;
+  volume: number;
+  time: string; // RFC3339
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -34,5 +45,10 @@ export const api = {
   /** Runs the backend Ping query (health of the system + market-data provider). */
   ping(signal?: AbortSignal): Promise<PingResult> {
     return getJSON<PingResult>("/api/ping", signal);
+  },
+
+  /** Fetches the latest quote for a symbol. */
+  quote(symbol: string, signal?: AbortSignal): Promise<QuoteResult> {
+    return getJSON<QuoteResult>(`/api/quote/${encodeURIComponent(symbol)}`, signal);
   },
 };

@@ -1,6 +1,11 @@
 # Finance Terminal — developer task runner.
 # Run `make help` for the list of targets.
 
+# Load .env (if present) and export its vars to recipe subprocesses (go run,
+# migrate, etc.). Values here win over the defaults below.
+-include .env
+export
+
 DATABASE_URL ?= postgres://terminal:terminal@localhost:55432/terminal?sslmode=disable
 MIGRATIONS_DIR := server/migrations
 

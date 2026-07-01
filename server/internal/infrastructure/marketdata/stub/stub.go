@@ -5,11 +5,13 @@ package stub
 
 import (
 	"context"
+	"time"
 
 	"finance-terminal/server/internal/domain/marketdata"
 )
 
-// Provider is the stub adapter. It is always healthy and makes no external calls.
+// Provider is the stub adapter. It is always healthy and makes no external calls,
+// returning deterministic canned data so the system can run without vendor keys.
 type Provider struct{}
 
 // compile-time assertion that the stub satisfies the domain port.
@@ -23,3 +25,11 @@ func (Provider) Name() string { return "stub" }
 
 // Ping always succeeds — the stub has nothing to reach.
 func (Provider) Ping(context.Context) error { return nil }
+
+// GetQuote returns a deterministic fake quote derived from the ticker so the UI
+// has something to render in development without a real provider.
+func (Provider) GetQuote(_ context.Context, t marketdata.Ticker) (marketdata.Quote, error) {
+	last := marketdata.NewMoneyFromFloat(100)
+	prevClose := marketdata.NewMoneyFromFloat(99)
+	return marketdata.NewQuote(t, last, prevClose, 1_000_000, time.Unix(0, 0).UTC()), nil
+}

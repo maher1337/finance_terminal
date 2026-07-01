@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./lib/api";
+import { QuotePanel } from "./features/quote/QuotePanel";
 import "./App.css";
 
 type ConnState =
@@ -14,6 +15,8 @@ type ConnState =
  */
 export default function App() {
   const [conn, setConn] = useState<ConnState>({ kind: "loading" });
+  const [symbol, setSymbol] = useState<string | null>(null);
+  const [input, setInput] = useState("");
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -27,6 +30,14 @@ export default function App() {
     return () => ctrl.abort();
   }, []);
 
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const next = input.trim().toUpperCase();
+    if (next) {
+      setSymbol(next);
+    }
+  }
+
   return (
     <div className="terminal">
       <header className="statusbar">
@@ -34,18 +45,24 @@ export default function App() {
         <ConnBadge conn={conn} />
       </header>
 
-      <div className="cmdbar">
+      <form className="cmdbar" onSubmit={onSubmit}>
         <span className="prompt">{">"}</span>
         <input
           className="cmdinput"
-          placeholder="enter a ticker or command…"
+          placeholder="enter a ticker (e.g. AAPL) and press enter…"
           aria-label="command"
-          disabled
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          autoFocus
         />
-      </div>
+      </form>
 
       <main className="workspace">
-        <p className="placeholder">No panels yet — Phase 1 brings quotes.</p>
+        {symbol ? (
+          <QuotePanel symbol={symbol} />
+        ) : (
+          <p className="placeholder">Type a ticker and press enter to load a quote.</p>
+        )}
       </main>
     </div>
   );

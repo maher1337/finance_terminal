@@ -1,0 +1,55 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { QuotePanel } from "./QuotePanel";
+
+function mockQuote(overrides: Record<string, unknown> = {}) {
+  return {
+    symbol: "AAPL",
+    last: 150.25,
+    prevClose: 148,
+    change: 2.25,
+    changePercent: 1.52,
+    volume: 1234567,
+    time: "2026-06-30T18:00:00Z",
+    ...overrides,
+  };
+}
+
+describe("<QuotePanel />", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("renders the quote on success", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, json: async () => mockQuote() }),
+    );
+
+    render(<QuotePanel symbol="AAPL" />);
+
+    await waitFor(() => expect(screen.getByTestId("quote-body")).toBeInTheDocument());
+    expect(screen.getByText("AAPL")).toBeInTheDocument();
+    expect(screen.getByText("150.25")).toBeInTheDocument();
+    expect(screen.getByText(/\+2\.25/)).toBeInTheDocument();
+    expect(screen.getByText(/\+1\.52%/)).toBeInTheDocument();
+    expect(screen.getByText("1.23M")).toBeInTheDocument();
+  });
+
+  it("shows a friendly message for an unknown symbol (404)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 404, json: async () => ({}) }),
+    );
+
+    render(<QuotePanel symbol="ZZZZ" />);
+
+    await waitFor(() =>
+      expect(screen.getByText(/No data for ZZZZ/)).toBeInTheDocument(),
+    );
+  });
+
+  it("shows a loading state first", () => {
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => {})));
+    render(<QuotePanel symbol="AAPL" />);
+    expect(screen.getByText(/loading AAPL/)).toBeInTheDocument();
+  });
+});

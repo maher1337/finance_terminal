@@ -5,10 +5,12 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 
 	"finance-terminal/server/internal/application/queries"
+	"finance-terminal/server/internal/domain/marketdata"
 )
 
 // Server wires routes to application handlers and exposes an http.Handler.
@@ -17,16 +19,18 @@ type Server struct {
 	log           *slog.Logger
 	allowedOrigin string
 	ping          queries.PingHandler
+	getQuote      queries.GetQuoteHandler
 }
 
 // NewServer builds the HTTP server with its dependencies injected from the
 // composition root.
-func NewServer(log *slog.Logger, allowedOrigin string, ping queries.PingHandler) *Server {
+func NewServer(log *slog.Logger, allowedOrigin string, ping queries.PingHandler, getQuote queries.GetQuoteHandler) *Server {
 	s := &Server{
 		mux:           http.NewServeMux(),
 		log:           log,
 		allowedOrigin: allowedOrigin,
 		ping:          ping,
+		getQuote:      getQuote,
 	}
 	s.routes()
 	return s
@@ -35,6 +39,7 @@ func NewServer(log *slog.Logger, allowedOrigin string, ping queries.PingHandler)
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
 	s.mux.HandleFunc("GET /api/ping", s.handlePing)
+	s.mux.HandleFunc("GET /api/quote/{symbol}", s.handleQuote)
 }
 
 // Handler returns the fully-decorated http.Handler (routes + middleware).
@@ -56,6 +61,30 @@ func (s *Server) handlePing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, result)
+}
+
+// handleQuote runs the GetQuote query for the {symbol} path value.
+func (s *Server) handleQuote(w http.ResponseWriter, r *http.Request) {
+	symbol := r.PathValue("symbol")
+
+	result, err := s.getQuote.Handle(r.Context(), queries.GetQuote{Symbol: symbol})
+	if err != nil {
+		switch {
+		case errors.Is(err, marketdata.ErrSymbolNotFound):
+			writeError(w, http.StatusNotFound, "symbol not found")
+		case errors.Is(err, marketdata.ErrInvalidTicker), errors.Is(err, marketdata.ErrEmptyTicker):
+			writeError(w, http.StatusBadRequest, "invalid symbol")
+		default:
+			s.log.WarnContext(r.Context(), "get quote failed", "symbol", symbol, "error", err)
+			writeError(w, http.StatusBadGateway, "upstream provider error")
+		}
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

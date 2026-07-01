@@ -15,8 +15,10 @@ import (
 	"time"
 
 	"finance-terminal/server/internal/application/queries"
-	httpiface "finance-terminal/server/internal/interfaces/http"
+	"finance-terminal/server/internal/domain/marketdata"
+	"finance-terminal/server/internal/infrastructure/marketdata/alpaca"
 	"finance-terminal/server/internal/infrastructure/marketdata/stub"
+	httpiface "finance-terminal/server/internal/interfaces/http"
 	"finance-terminal/server/internal/platform/config"
 )
 
@@ -33,15 +35,23 @@ func run(log *slog.Logger) error {
 	cfg := config.Load()
 
 	// --- Composition root: choose concrete adapters here. ---
-	// Phase 0 uses the stub market-data provider; swap for the Alpaca adapter
-	// (behind the same port) in Phase 1 without touching application/interfaces.
-	provider := stub.New()
+	// Use the Alpaca adapter when API credentials are configured; otherwise fall
+	// back to the stub so the app runs (with canned data) out of the box. Both
+	// satisfy the same domain port, so nothing downstream changes.
+	var provider marketdata.Provider
+	if cfg.AlpacaKeyID != "" && cfg.AlpacaSecret != "" {
+		provider = alpaca.New(cfg.AlpacaKeyID, cfg.AlpacaSecret)
+	} else {
+		provider = stub.New()
+		log.Warn("no Alpaca credentials set — using stub market-data provider")
+	}
 
 	// Application layer (CQRS handlers).
 	pingHandler := queries.NewPingHandler(provider)
+	getQuoteHandler := queries.NewGetQuoteHandler(provider)
 
 	// Interface layer.
-	srv := httpiface.NewServer(log, cfg.AllowedOrigin, pingHandler)
+	srv := httpiface.NewServer(log, cfg.AllowedOrigin, pingHandler, getQuoteHandler)
 
 	httpServer := &http.Server{
 		Addr:              cfg.HTTPAddr,

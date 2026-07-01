@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"finance-terminal/server/internal/domain/marketdata"
 )
 
 // fakeProvider is a test double implementing domain/marketdata.Provider. Handlers
@@ -13,8 +15,11 @@ type fakeProvider struct {
 	pingErr error
 }
 
-func (f fakeProvider) Name() string                    { return f.name }
-func (f fakeProvider) Ping(context.Context) error      { return f.pingErr }
+func (f fakeProvider) Name() string               { return f.name }
+func (f fakeProvider) Ping(context.Context) error { return f.pingErr }
+func (f fakeProvider) GetQuote(context.Context, marketdata.Ticker) (marketdata.Quote, error) {
+	return marketdata.Quote{}, nil
+}
 
 func TestPingHandler(t *testing.T) {
 	boom := errors.New("provider unreachable")

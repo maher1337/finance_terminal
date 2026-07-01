@@ -1,0 +1,73 @@
+.quote {
+  padding: var(--sp-4);
+  width: 100%;
+  max-width: 640px;
+}
+
+.quote--msg {
+  color: var(--text-dim);
+}
+.quote--err {
+  color: var(--down);
+}
+
+.quote__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: var(--sp-2);
+}
+
+.quote__symbol {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--text-bright);
+  letter-spacing: 0.05em;
+}
+
+.quote__last {
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.quote__change {
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.quote__last--up,
+.quote__change--up {
+  color: var(--up);
+}
+.quote__last--down,
+.quote__change--down {
+  color: var(--down);
+}
+.quote__last--flat,
+.quote__change--flat {
+  color: var(--text);
+}
+
+.quote__stats {
+  display: flex;
+  gap: var(--sp-4);
+  margin: var(--sp-3) 0 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat__label {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+.stat__value {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

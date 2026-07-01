@@ -32,15 +32,19 @@ Goal: a running skeleton, end-to-end, with CI and the architecture in place. No 
 
 Goal: look up an instrument and see a live-ish quote. First real vendor integration.
 
-- [ ] **P0** Integrate **Alpaca** market-data adapter behind the port (REST quotes/bars)
-- [ ] **P0** Domain: `Instrument`, `Ticker`, `Quote`, `Money`/`Price` value objects
-- [ ] **P0** Query: instrument lookup / symbol search
-- [ ] **P0** Query: current quote (last, bid/ask, change, % change, volume)
-- [ ] **P0** Frontend: command bar (type a ticker → load it) — the terminal's primary nav
-- [ ] **P0** Frontend: quote view (single instrument summary)
+- [x] **P0** Integrate **Alpaca** market-data adapter behind the port (REST snapshot→quote,
+      httptest-mocked; falls back to stub when no keys). Historical bars: Phase 2.
+- [x] **P0** Domain: `Ticker`, `Quote`, `Money` value objects (change/% computed in domain)
+- [ ] **P0** Domain `Instrument` + Query: instrument lookup / symbol search (deferred — next)
+- [x] **P0** Query: current quote (last, prevClose, change, % change, volume)
+- [x] **P0** Frontend: command bar (type a ticker → load it) — the terminal's primary nav
+- [x] **P0** Frontend: quote view (single instrument summary, color-coded)
 - [ ] **P1** Provider rate-limit handling + caching layer
 - [ ] **P1** Quote auto-refresh (polling) with clear staleness indicator
 - [ ] **P2** Second provider adapter to prove swap/fallback works
+
+> **To go live:** add free Alpaca keys to `.env` (`ALPACA_KEY_ID`, `ALPACA_SECRET`); the
+> composition root then selects the Alpaca adapter automatically instead of the stub.
 
 ---
 

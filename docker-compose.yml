@@ -5,16 +5,18 @@ services:
     image: postgres:16-alpine
     container_name: finance-terminal-db
     environment:
-      POSTGRES_USER: terminal
-      POSTGRES_PASSWORD: terminal
-      POSTGRES_DB: terminal
+      # Credentials come from .env so the container and the app (DATABASE_URL)
+      # always agree. Defaults apply if .env doesn't set them.
+      POSTGRES_USER: ${POSTGRES_USER:-terminal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-terminal}
+      POSTGRES_DB: ${POSTGRES_DB:-terminal}
     ports:
       # Host 55432 to avoid clashing with any local Postgres on 5432/5433.
       - "127.0.0.1:55432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U terminal -d terminal"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10

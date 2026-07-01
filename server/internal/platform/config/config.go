@@ -2,7 +2,13 @@
 // platform concern (not domain) and is read once at the composition root.
 package config
 
-import "os"
+import (
+	"bufio"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+)
 
 // Config holds all runtime configuration.
 type Config struct {
@@ -20,8 +26,12 @@ type Config struct {
 }
 
 // Load reads configuration from the environment, applying sensible development
-// defaults so the server runs out of the box.
+// defaults so the server runs out of the box. A .env file (searched in the
+// working directory and its ancestors) is loaded first for local development;
+// real environment variables always take precedence over .env.
 func Load() Config {
+	loadDotEnv()
+
 	return Config{
 		HTTPAddr:      env("HTTP_ADDR", ":8080"),
 		DatabaseURL:   env("DATABASE_URL", "postgres://terminal:terminal@localhost:55432/terminal?sslmode=disable"),
@@ -36,4 +46,71 @@ func env(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// loadDotEnv finds the nearest .env (walking up from the working directory) and
+// sets any keys not already present in the environment. It is best-effort: a
+// missing or malformed file is silently ignored. Real env vars win, so this is
+// safe in production where no .env exists.
+func loadDotEnv() {
+	path, ok := findDotEnv()
+	if !ok {
+		return
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+
+	for key, val := range parseDotEnv(f) {
+		if _, exists := os.LookupEnv(key); !exists {
+			_ = os.Setenv(key, val)
+		}
+	}
+}
+
+// parseDotEnv parses KEY=value lines, skipping blanks and # comments and
+// trimming surrounding quotes from values.
+func parseDotEnv(r io.Reader) map[string]string {
+	out := make(map[string]string)
+	scanner := bufio.NewScanner(r)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, val, found := strings.Cut(line, "=")
+		if !found {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		val = strings.Trim(strings.TrimSpace(val), `"'`)
+		if key != "" {
+			out[key] = val
+		}
+	}
+	return out
+}
+
+// findDotEnv walks up from the working directory looking for a .env file,
+// stopping after a few levels (repo root is at most one or two up from the
+// server module).
+func findDotEnv() (string, bool) {
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", false
+	}
+	for i := 0; i < 5; i++ {
+		candidate := filepath.Join(dir, ".env")
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return candidate, true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return "", false
 }

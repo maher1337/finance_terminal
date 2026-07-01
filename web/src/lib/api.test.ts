@@ -33,3 +33,40 @@ describe("api.ping", () => {
     } satisfies Partial<ApiError>);
   });
 });
+
+describe("api.quote", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("requests the encoded symbol and returns the quote", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        symbol: "AAPL",
+        last: 150.25,
+        prevClose: 148,
+        change: 2.25,
+        changePercent: 1.52,
+        volume: 1000,
+        time: "2026-06-30T18:00:00Z",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await api.quote("AAPL");
+
+    expect(result.symbol).toBe("AAPL");
+    expect(result.last).toBe(150.25);
+    expect(fetchMock).toHaveBeenCalledWith("/api/quote/AAPL", expect.anything());
+  });
+
+  it("propagates a 404 as ApiError", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 404, json: async () => ({}) }),
+    );
+
+    await expect(api.quote("ZZZZ")).rejects.toMatchObject({ status: 404 });
+  });
+});
