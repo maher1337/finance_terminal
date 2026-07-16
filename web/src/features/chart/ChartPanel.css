@@ -1,0 +1,52 @@
+.chart {
+  padding: 0 var(--sp-4) var(--sp-4);
+  width: 100%;
+  max-width: 960px;
+}
+
+.chart__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+}
+
+.chart__group {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.chart__btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  padding: 2px var(--sp-2);
+  cursor: pointer;
+  letter-spacing: 0.04em;
+}
+.chart__btn:hover {
+  color: var(--text);
+  border-color: var(--text-dim);
+}
+.chart__btn--active {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.chart__canvas {
+  width: 100%;
+  height: 360px;
+}
+
+.chart__msg {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  padding: var(--sp-2) 0;
+}
+.chart__msg--err {
+  color: var(--down);
+}

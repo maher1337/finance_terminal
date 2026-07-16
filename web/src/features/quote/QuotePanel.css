@@ -49,6 +49,17 @@
   color: var(--text);
 }
 
+.quote__age {
+  margin-left: auto;
+  align-self: center;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.quote__age--stale {
+  color: var(--warn);
+}
+
 .quote__stats {
   display: flex;
   gap: var(--sp-4);

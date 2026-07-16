@@ -19,6 +19,61 @@ export interface QuoteResult {
   time: string; // RFC3339
 }
 
+/** Mirrors queries.InstrumentResult in the Go backend. */
+export interface InstrumentResult {
+  symbol: string;
+  name: string;
+  exchange: string;
+}
+
+/** One OHLCV candle. Mirrors queries.BarDTO. */
+export interface Bar {
+  time: string; // RFC3339
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+/** Mirrors queries.BarsResult in the Go backend. */
+export interface BarsResult {
+  symbol: string;
+  range: string;
+  interval: string;
+  bars: Bar[];
+}
+
+/** Selectable chart ranges, matching the backend range presets. */
+export const RANGES = ["1D", "5D", "1M", "6M", "1Y", "5Y"] as const;
+export type Range = (typeof RANGES)[number];
+
+/** Mirrors queries.WatchlistSummary. */
+export interface WatchlistSummary {
+  id: string;
+  name: string;
+  count: number;
+}
+
+/** Mirrors queries.WatchlistItemView. */
+export interface WatchlistItem {
+  symbol: string;
+  last: number;
+  prevClose: number;
+  change: number;
+  changePercent: number;
+  volume: number;
+  time: string;
+  quoteOk: boolean;
+}
+
+/** Mirrors queries.WatchlistView. */
+export interface WatchlistView {
+  id: string;
+  name: string;
+  items: WatchlistItem[];
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -41,6 +96,26 @@ async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** Sends a mutating request (POST/PATCH/DELETE). Returns parsed JSON, or
+ *  undefined for a 204 No Content. */
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const init: RequestInit = {
+    method,
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+  };
+  if (body !== undefined) {
+    init.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, init);
+  if (!res.ok) {
+    throw new ApiError(`request to ${path} failed`, res.status);
+  }
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  return (await res.json()) as T;
+}
+
 export const api = {
   /** Runs the backend Ping query (health of the system + market-data provider). */
   ping(signal?: AbortSignal): Promise<PingResult> {
@@ -50,5 +125,49 @@ export const api = {
   /** Fetches the latest quote for a symbol. */
   quote(symbol: string, signal?: AbortSignal): Promise<QuoteResult> {
     return getJSON<QuoteResult>(`/api/quote/${encodeURIComponent(symbol)}`, signal);
+  },
+
+  /** Searches instruments by symbol or company name. Returns [] for a blank query. */
+  search(query: string, signal?: AbortSignal): Promise<InstrumentResult[]> {
+    return getJSON<InstrumentResult[]>(
+      `/api/search?q=${encodeURIComponent(query)}`,
+      signal,
+    );
+  },
+
+  /** Fetches a historical OHLCV series for a symbol over a range preset. */
+  bars(symbol: string, range: Range, signal?: AbortSignal): Promise<BarsResult> {
+    return getJSON<BarsResult>(
+      `/api/bars/${encodeURIComponent(symbol)}?range=${encodeURIComponent(range)}`,
+      signal,
+    );
+  },
+
+  /** Watchlist read + write operations. */
+  watchlists: {
+    list(signal?: AbortSignal): Promise<WatchlistSummary[]> {
+      return getJSON<WatchlistSummary[]>("/api/watchlists", signal);
+    },
+    get(id: string, signal?: AbortSignal): Promise<WatchlistView> {
+      return getJSON<WatchlistView>(`/api/watchlists/${encodeURIComponent(id)}`, signal);
+    },
+    create(name: string): Promise<{ id: string }> {
+      return send<{ id: string }>("POST", "/api/watchlists", { name });
+    },
+    rename(id: string, name: string): Promise<void> {
+      return send<void>("PATCH", `/api/watchlists/${encodeURIComponent(id)}`, { name });
+    },
+    remove(id: string): Promise<void> {
+      return send<void>("DELETE", `/api/watchlists/${encodeURIComponent(id)}`);
+    },
+    addItem(id: string, symbol: string): Promise<void> {
+      return send<void>("POST", `/api/watchlists/${encodeURIComponent(id)}/items`, { symbol });
+    },
+    removeItem(id: string, symbol: string): Promise<void> {
+      return send<void>(
+        "DELETE",
+        `/api/watchlists/${encodeURIComponent(id)}/items/${encodeURIComponent(symbol)}`,
+      );
+    },
   },
 };

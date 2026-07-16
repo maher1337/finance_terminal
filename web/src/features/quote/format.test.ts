@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   direction,
+  formatAge,
   formatChange,
   formatPercent,
   formatPrice,
@@ -37,5 +38,13 @@ describe("format", () => {
     expect(direction(1)).toBe("up");
     expect(direction(-1)).toBe("down");
     expect(direction(0)).toBe("flat");
+  });
+
+  it("formatAge", () => {
+    expect(formatAge(-100)).toBe("just now");
+    expect(formatAge(400)).toBe("just now");
+    expect(formatAge(5_000)).toBe("5s ago");
+    expect(formatAge(90_000)).toBe("1m ago");
+    expect(formatAge(3 * 60 * 60 * 1000)).toBe("3h ago");
   });
 });

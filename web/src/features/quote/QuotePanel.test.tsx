@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { QuotePanel } from "./QuotePanel";
 
 function mockQuote(overrides: Record<string, unknown> = {}) {
@@ -51,5 +51,36 @@ describe("<QuotePanel />", () => {
     vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => {})));
     render(<QuotePanel symbol="AAPL" />);
     expect(screen.getByText(/loading AAPL/)).toBeInTheDocument();
+  });
+
+  it("marks the quote stale after it ages past the threshold", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({ ok: true, json: async () => mockQuote() }),
+      );
+
+      // pollMs=0 disables refresh so updatedAt stays fixed and only the age clock moves.
+      render(<QuotePanel symbol="AAPL" pollMs={0} />);
+
+      // Flush the initial load's fetch/json microtasks under fake timers.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+
+      const age = screen.getByTestId("quote-age");
+      expect(age.className).not.toContain("stale");
+
+      // pollMs=0 -> stale threshold is 20s; advance past it.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(21_000);
+      });
+
+      expect(screen.getByTestId("quote-age").className).toContain("stale");
+      expect(screen.getByTestId("quote-age").textContent).toContain("⚠");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

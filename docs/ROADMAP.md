@@ -35,16 +35,22 @@ Goal: look up an instrument and see a live-ish quote. First real vendor integrat
 - [x] **P0** Integrate **Alpaca** market-data adapter behind the port (REST snapshot→quote,
       httptest-mocked; falls back to stub when no keys). Historical bars: Phase 2.
 - [x] **P0** Domain: `Ticker`, `Quote`, `Money` value objects (change/% computed in domain)
-- [ ] **P0** Domain `Instrument` + Query: instrument lookup / symbol search (deferred — next)
+- [x] **P0** Domain `Instrument` + Query: instrument lookup / symbol search (Alpaca assets
+      catalog, cached + filtered locally behind the `InstrumentSearcher` port; stub for dev)
 - [x] **P0** Query: current quote (last, prevClose, change, % change, volume)
 - [x] **P0** Frontend: command bar (type a ticker → load it) — the terminal's primary nav
 - [x] **P0** Frontend: quote view (single instrument summary, color-coded)
-- [ ] **P1** Provider rate-limit handling + caching layer
-- [ ] **P1** Quote auto-refresh (polling) with clear staleness indicator
+- [x] **P1** Provider rate-limit handling (429 → `ErrRateLimited` → HTTP 429) + caching layer
+      (`QuoteCache` decorator in `/infrastructure/cache`, TTL via `QUOTE_CACHE_TTL`, default 2s)
+- [x] **P1** Quote auto-refresh (polling every `pollMs`) with clear staleness indicator
+      (live "as of Xs ago" age, warns/dims past 2× the poll interval)
 - [ ] **P2** Second provider adapter to prove swap/fallback works
 
 > **To go live:** add free Alpaca keys to `.env` (`ALPACA_KEY_ID`, `ALPACA_SECRET`); the
 > composition root then selects the Alpaca adapter automatically instead of the stub.
+> Free signup issues **paper** keys, so the trading host (used for symbol search) defaults
+> to `paper-api.alpaca.markets`; set `ALPACA_TRADING_BASE_URL=https://api.alpaca.markets`
+> only if you have live keys. (Quotes use `data.alpaca.markets`, which accepts either.)
 
 ---
 
@@ -52,11 +58,17 @@ Goal: look up an instrument and see a live-ish quote. First real vendor integrat
 
 Goal: price history and a clean, dense chart.
 
-- [ ] **P0** Query: historical OHLCV (intraday + daily) over selectable ranges
-- [ ] **P0** Persist/cache historical series in Postgres
-- [ ] **P0** Frontend: price chart (line + candlestick), range selector (1D/5D/1M/6M/1Y/5Y)
+- [x] **P0** Query: historical OHLCV (intraday + daily) over selectable ranges (`GetBars`
+      query + `BarProvider` port; Alpaca bars adapter (IEX feed) + stub synthetic series;
+      range presets 1D/5D/1M/6M/1Y/5Y → interval+lookback resolved in the query)
+- [x] **P0** Persist/cache historical series in Postgres (`BarStore` (pgx) + `BarCache`
+      decorator: serves settled/closed bars from the DB and always re-fetches the forming
+      tail so recent prices are never stale; intraday bypasses the cache; degrades gracefully
+      when the DB is down. Migration `0002_bars`; prices stored as exact scaled ints)
+- [x] **P0** Frontend: price chart (line + candlestick), range selector (1D/5D/1M/6M/1Y/5Y)
+      (lightweight-charts; `/api/bars/{symbol}`; candles/line toggle)
 - [ ] **P1** Volume sub-panel
-- [ ] **P1** Chart crosshair with precise value/date readout
+- [x] **P1** Chart crosshair with precise value/date readout (via lightweight-charts crosshair)
 - [ ] **P2** Comparison overlay (multiple instruments, normalized)
 - [ ] **P2** Basic technical indicators (SMA, EMA, RSI, MACD, Bollinger)
 
@@ -67,13 +79,21 @@ Goal: price history and a clean, dense chart.
 Goal: first real **commands**. Single-user, **no auth** — state is global/local to this
 instance and persisted in Postgres.
 
-- [ ] **P0** Domain aggregate: `Watchlist`
-- [ ] **P0** Commands: create/rename/delete watchlist, add/remove instrument
-- [ ] **P0** Query: watchlist with live quotes (read model)
-- [ ] **P0** Frontend: watchlist grid (sortable, dense, color-coded up/down)
-- [ ] **P1** Multiple watchlists + quick switching
+- [x] **P0** Domain aggregate: `Watchlist` (`domain/watchlist`: ID value object, name +
+      duplicate-symbol invariants, repository port)
+- [x] **P0** Commands: create/rename/delete watchlist, add/remove instrument (first CQRS
+      write side — `application/commands`; ids minted in the interface layer via `platform/id`)
+- [x] **P0** Query: watchlist with live quotes (read model) — joins the repo with the quote
+      provider, bounded-concurrent per-symbol fetch, degrades per-item on quote failure
+- [x] **P0** Frontend: watchlist grid (dense, color-coded up/down; click-to-load; add/remove;
+      polled live quotes). _Column sorting not yet implemented — follow-up._
+- [x] **P1** Multiple watchlists + quick switching (sidebar list + select; create/delete)
 - [ ] **P1** Persist layout/preferences
 - [ ] **P2** Import/export watchlist
+
+> Persistence: Postgres `WatchlistStore` (migration `0003_watchlists`, cascade delete) with an
+> in-memory fallback when no DB is configured (ephemeral). REST: `GET/POST /api/watchlists`,
+> `GET/PATCH/DELETE /api/watchlists/{id}`, `POST/DELETE /api/watchlists/{id}/items[/{symbol}]`.
 
 ---
 

@@ -44,6 +44,14 @@ func ParseMoney(s string) (Money, error) {
 // Float64 returns the amount as a float for serialization to the UI.
 func (m Money) Float64() float64 { return float64(m.e4) / moneyScale }
 
+// E4 returns the raw scaled integer (amount × 10000). Use it to persist money
+// exactly, without a float round-trip.
+func (m Money) E4() int64 { return m.e4 }
+
+// MoneyFromE4 rebuilds Money from a scaled integer (amount × 10000), the inverse
+// of E4 — used when reading persisted amounts back.
+func MoneyFromE4(e4 int64) Money { return Money{e4: e4} }
+
 // Sub returns m - other.
 func (m Money) Sub(other Money) Money { return Money{e4: m.e4 - other.e4} }
 

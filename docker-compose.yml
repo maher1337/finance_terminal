@@ -1,5 +1,12 @@
-# Local development services. The application itself runs on the host (go run /
-# npm run dev); compose provides the backing infrastructure only.
+# Full local stack for the finance terminal. `docker compose up` brings up the
+# database, applies migrations, starts the Go server, and serves the web app via
+# nginx at http://finance-terminal/ (add `127.0.0.1 finance-terminal` to
+# /etc/hosts — see `make hosts-add`).
+#
+# For the host-based dev workflow (go run / npm run dev) you can still bring up
+# just Postgres with `make db-up`.
+#
+# Variable substitution (${...}) is read from the repo-root .env by compose.
 services:
   postgres:
     image: postgres:16-alpine
@@ -20,6 +27,67 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # One-shot: apply migrations, then exit. The server waits for this to succeed.
+  migrate:
+    image: migrate/migrate:v4.17.1
+    container_name: finance-terminal-migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./server/migrations:/migrations:ro
+    command:
+      [
+        "-path", "/migrations",
+        "-database", "postgres://${POSTGRES_USER:-terminal}:${POSTGRES_PASSWORD:-terminal}@postgres:5432/${POSTGRES_DB:-terminal}?sslmode=disable",
+        "up",
+      ]
+    restart: on-failure
+
+  server:
+    build:
+      context: ./server
+    container_name: finance-terminal-server
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      HTTP_ADDR: ":8080"
+      # Talk to Postgres over the compose network (service name, internal port).
+      DATABASE_URL: "postgres://${POSTGRES_USER:-terminal}:${POSTGRES_PASSWORD:-terminal}@postgres:5432/${POSTGRES_DB:-terminal}?sslmode=disable"
+      # Single origin behind nginx, so CORS isn't needed; set for completeness.
+      ALLOWED_ORIGIN: "http://finance-terminal"
+      ALPACA_KEY_ID: "${ALPACA_KEY_ID:-}"
+      ALPACA_SECRET: "${ALPACA_SECRET:-}"
+      ALPACA_TRADING_BASE_URL: "${ALPACA_TRADING_BASE_URL:-https://paper-api.alpaca.markets}"
+      QUOTE_CACHE_TTL: "${QUOTE_CACHE_TTL:-2s}"
+    expose:
+      - "8080"
+
+  web:
+    build:
+      context: ./web
+    container_name: finance-terminal-web
+    depends_on:
+      - server
+    ports:
+      # The terminal's front door. Reach it at http://finance-terminal/.
+      - "80:80"
+
+  # --- Optional shared cache (not used yet) ---------------------------------
+  # Nothing currently needs a shared/persistent cache (the quote cache is
+  # in-process; historical bars cache in Postgres). Uncomment when we go
+  # multi-instance or move a cache out of process, then wire the server to it
+  # (add REDIS_URL to the server env + a Redis-backed cache adapter).
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: finance-terminal-cache
+  #   command: ["redis-server", "--save", "", "--appendonly", "no"]
+  #   expose:
+  #     - "6379"
 
 volumes:
   pgdata:

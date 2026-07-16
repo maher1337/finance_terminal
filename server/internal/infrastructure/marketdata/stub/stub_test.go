@@ -3,6 +3,7 @@ package stub
 import (
 	"context"
 	"testing"
+	"time"
 
 	"finance-terminal/server/internal/domain/marketdata"
 )
@@ -29,5 +30,84 @@ func TestStubGetQuote(t *testing.T) {
 	}
 	if q.Change.String() != "1.00" {
 		t.Errorf("Change = %q, want %q", q.Change.String(), "1.00")
+	}
+}
+
+func TestStubSearchInstruments(t *testing.T) {
+	p := New()
+	ctx := context.Background()
+
+	t.Run("exact symbol ranks first", func(t *testing.T) {
+		got, err := p.SearchInstruments(ctx, "aapl", 10)
+		if err != nil {
+			t.Fatalf("SearchInstruments: %v", err)
+		}
+		if len(got) == 0 || got[0].Ticker().String() != "AAPL" {
+			t.Fatalf("want AAPL first, got %+v", got)
+		}
+	})
+
+	t.Run("matches company name case-insensitively", func(t *testing.T) {
+		got, err := p.SearchInstruments(ctx, "microsoft", 10)
+		if err != nil {
+			t.Fatalf("SearchInstruments: %v", err)
+		}
+		if len(got) != 1 || got[0].Ticker().String() != "MSFT" {
+			t.Fatalf("want [MSFT], got %+v", got)
+		}
+	})
+
+	t.Run("respects limit", func(t *testing.T) {
+		// "A" prefixes AAPL, AMZN; substring in others via name — cap at 1.
+		got, err := p.SearchInstruments(ctx, "a", 1)
+		if err != nil {
+			t.Fatalf("SearchInstruments: %v", err)
+		}
+		if len(got) != 1 {
+			t.Fatalf("want 1 result, got %d", len(got))
+		}
+	})
+
+	t.Run("blank query yields nothing", func(t *testing.T) {
+		got, err := p.SearchInstruments(ctx, "   ", 10)
+		if err != nil {
+			t.Fatalf("SearchInstruments: %v", err)
+		}
+		if len(got) != 0 {
+			t.Errorf("want 0 results, got %d", len(got))
+		}
+	})
+}
+
+func TestStubGetBars(t *testing.T) {
+	tkr, _ := marketdata.NewTicker("AAPL")
+	start := time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 7, 6, 0, 0, 0, 0, time.UTC) // 5 daily steps
+
+	bars, err := New().GetBars(context.Background(), tkr, marketdata.Interval1Day, start, end)
+	if err != nil {
+		t.Fatalf("GetBars: %v", err)
+	}
+
+	if len(bars) != 5 {
+		t.Fatalf("got %d bars, want 5 daily bars over [start,end)", len(bars))
+	}
+	if !bars[0].Time.Equal(start) {
+		t.Errorf("first bar at %v, want %v", bars[0].Time, start)
+	}
+	// Ascending, 1-day apart, and each candle is internally consistent.
+	for i, b := range bars {
+		if b.High.Float64() < b.Low.Float64() {
+			t.Errorf("bar[%d] high %s < low %s", i, b.High, b.Low)
+		}
+		if i > 0 && !b.Time.After(bars[i-1].Time) {
+			t.Errorf("bar[%d] time not ascending: %v", i, b.Time)
+		}
+	}
+
+	// Deterministic: same inputs -> identical series.
+	again, _ := New().GetBars(context.Background(), tkr, marketdata.Interval1Day, start, end)
+	if bars[2] != again[2] {
+		t.Errorf("series is not deterministic: %+v vs %+v", bars[2], again[2])
 	}
 }

@@ -1,6 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { api } from "./lib/api";
 import { QuotePanel } from "./features/quote/QuotePanel";
+import { ChartPanel } from "./features/chart/ChartPanel";
+import { CommandBar } from "./features/search/CommandBar";
+import { WatchlistSidebar } from "./features/watchlist/WatchlistSidebar";
+import { WatchlistGrid } from "./features/watchlist/WatchlistGrid";
+import { useWatchlists } from "./features/watchlist/useWatchlists";
 import "./App.css";
 
 type ConnState =
@@ -9,14 +14,18 @@ type ConnState =
   | { kind: "error" };
 
 /**
- * App is the terminal shell: a top status bar, a command bar placeholder, and an
- * empty workspace. Real panels arrive in later phases; Phase 0 proves the shell
- * renders and the backend round-trips via the Ping query.
+ * App is the terminal shell: a top status bar, a watchlist sidebar, a command
+ * bar, and a workspace showing the selected watchlist's grid and the active
+ * instrument's quote + chart.
  */
 export default function App() {
   const [conn, setConn] = useState<ConnState>({ kind: "loading" });
   const [symbol, setSymbol] = useState<string | null>(null);
-  const [input, setInput] = useState("");
+  const [watchlistId, setWatchlistId] = useState<string | null>(null);
+
+  // Watchlist list is owned here so the sidebar and grid share one source of
+  // truth (counts stay in sync when the grid adds/removes symbols).
+  const { state: watchlists, reload: reloadWatchlists } = useWatchlists();
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -30,13 +39,7 @@ export default function App() {
     return () => ctrl.abort();
   }, []);
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    const next = input.trim().toUpperCase();
-    if (next) {
-      setSymbol(next);
-    }
-  }
+  const nothingSelected = !symbol && !watchlistId;
 
   return (
     <div className="terminal">
@@ -45,25 +48,40 @@ export default function App() {
         <ConnBadge conn={conn} />
       </header>
 
-      <form className="cmdbar" onSubmit={onSubmit}>
-        <span className="prompt">{">"}</span>
-        <input
-          className="cmdinput"
-          placeholder="enter a ticker (e.g. AAPL) and press enter…"
-          aria-label="command"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          autoFocus
+      <div className="body">
+        <WatchlistSidebar
+          state={watchlists}
+          selectedId={watchlistId}
+          onSelect={setWatchlistId}
+          onReload={reloadWatchlists}
         />
-      </form>
 
-      <main className="workspace">
-        {symbol ? (
-          <QuotePanel symbol={symbol} />
-        ) : (
-          <p className="placeholder">Type a ticker and press enter to load a quote.</p>
-        )}
-      </main>
+        <div className="main">
+          <CommandBar onSelect={setSymbol} />
+
+          <main className="workspace">
+            {watchlistId && (
+              <WatchlistGrid
+                watchlistId={watchlistId}
+                activeSymbol={symbol}
+                onSelectSymbol={setSymbol}
+                onItemsChanged={reloadWatchlists}
+              />
+            )}
+            {symbol && (
+              <>
+                <QuotePanel symbol={symbol} />
+                <ChartPanel symbol={symbol} />
+              </>
+            )}
+            {nothingSelected && (
+              <p className="placeholder">
+                Type a ticker, or pick a watchlist, to get started.
+              </p>
+            )}
+          </main>
+        </div>
+      </div>
     </div>
   );
 }

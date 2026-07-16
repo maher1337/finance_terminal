@@ -28,6 +28,16 @@ export function formatVolume(n: number): string {
   return String(n);
 }
 
+/** Human-readable age of the last update, e.g. "just now", "5s ago", "3m ago". */
+export function formatAge(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 1) return "just now";
+  if (s < 60) return `${s}s ago`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  return `${Math.floor(m / 60)}h ago`;
+}
+
 /** Direction of a change, for color coding. */
 export type Direction = "up" | "down" | "flat";
 

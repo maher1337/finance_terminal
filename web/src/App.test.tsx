@@ -1,5 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+// lightweight-charts draws to a canvas jsdom can't measure; stub it so mounting
+// <App /> (which includes the chart) doesn't crash. Chart behavior itself is
+// covered in ChartPanel.test.tsx.
+vi.mock("lightweight-charts", () => ({
+  createChart: () => ({
+    addSeries: () => ({ setData: () => {} }),
+    removeSeries: () => {},
+    timeScale: () => ({ fitContent: () => {} }),
+    remove: () => {},
+  }),
+  CandlestickSeries: "Candlestick",
+  LineSeries: "Line",
+  ColorType: { Solid: "solid" },
+  CrosshairMode: { Normal: 0 },
+}));
+
 import App from "./App";
 
 /** A fetch mock that routes by URL so ping and quote can coexist. */
@@ -29,7 +46,10 @@ describe("<App />", () => {
   it("shows the provider as online once ping succeeds", async () => {
     vi.stubGlobal(
       "fetch",
-      routedFetch({ "/api/ping": { status: "ok", provider: "stub" } }),
+      routedFetch({
+        "/api/ping": { status: "ok", provider: "stub" },
+        "/api/watchlists": [],
+      }),
     );
 
     render(<App />);
@@ -44,6 +64,7 @@ describe("<App />", () => {
       "fetch",
       routedFetch({
         "/api/ping": { status: "ok", provider: "stub" },
+        "/api/watchlists": [],
         "/api/quote/AAPL": {
           symbol: "AAPL",
           last: 150.25,

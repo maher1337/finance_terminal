@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Config holds all runtime configuration.
@@ -21,9 +22,26 @@ type Config struct {
 	// server). Empty disables CORS.
 	AllowedOrigin string
 	// AlpacaKeyID / AlpacaSecret configure the Alpaca market-data adapter.
-	AlpacaKeyID string
+	AlpacaKeyID  string
 	AlpacaSecret string
+	// AlpacaTradingBaseURL is the Alpaca *trading* API host, source of the asset
+	// catalog used for symbol search. It must match the key type: paper keys
+	// authenticate only against the paper host, live keys only against the live
+	// host. (Market-data quotes use a single host that accepts either.) Defaults
+	// to paper, since free-tier signup issues paper keys.
+	AlpacaTradingBaseURL string
+	// QuoteCacheTTL is how long quotes are cached in front of the provider. A
+	// zero/negative value disables caching. Kept short so quotes stay fresh
+	// while bursts and repeated lookups are deduplicated.
+	QuoteCacheTTL time.Duration
 }
+
+// DefaultAlpacaTradingBaseURL is Alpaca's paper trading host. Override with
+// ALPACA_TRADING_BASE_URL=https://api.alpaca.markets for live keys.
+const DefaultAlpacaTradingBaseURL = "https://paper-api.alpaca.markets"
+
+// DefaultQuoteCacheTTL is the default quote cache lifetime.
+const DefaultQuoteCacheTTL = 2 * time.Second
 
 // Load reads configuration from the environment, applying sensible development
 // defaults so the server runs out of the box. A .env file (searched in the
@@ -33,17 +51,30 @@ func Load() Config {
 	loadDotEnv()
 
 	return Config{
-		HTTPAddr:      env("HTTP_ADDR", ":8080"),
-		DatabaseURL:   env("DATABASE_URL", "postgres://terminal:terminal@localhost:55432/terminal?sslmode=disable"),
-		AllowedOrigin: env("ALLOWED_ORIGIN", "http://localhost:5173"),
-		AlpacaKeyID:   env("ALPACA_KEY_ID", ""),
-		AlpacaSecret:  env("ALPACA_SECRET", ""),
+		HTTPAddr:             env("HTTP_ADDR", ":8080"),
+		DatabaseURL:          env("DATABASE_URL", "postgres://terminal:terminal@localhost:55432/terminal?sslmode=disable"),
+		AllowedOrigin:        env("ALLOWED_ORIGIN", "http://localhost:5173"),
+		AlpacaKeyID:          env("ALPACA_KEY_ID", ""),
+		AlpacaSecret:         env("ALPACA_SECRET", ""),
+		AlpacaTradingBaseURL: env("ALPACA_TRADING_BASE_URL", DefaultAlpacaTradingBaseURL),
+		QuoteCacheTTL:        envDuration("QUOTE_CACHE_TTL", DefaultQuoteCacheTTL),
 	}
 }
 
 func env(key, fallback string) string {
 	if v, ok := os.LookupEnv(key); ok && v != "" {
 		return v
+	}
+	return fallback
+}
+
+// envDuration reads a Go duration string (e.g. "2s", "500ms") from the
+// environment, falling back when unset or unparseable.
+func envDuration(key string, fallback time.Duration) time.Duration {
+	if v, ok := os.LookupEnv(key); ok && v != "" {
+		if d, err := time.ParseDuration(v); err == nil {
+			return d
+		}
 	}
 	return fallback
 }

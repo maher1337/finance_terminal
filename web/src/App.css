@@ -59,6 +59,19 @@
   color: var(--text-dim);
 }
 
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
 .workspace {
   flex: 1;
   overflow: auto;

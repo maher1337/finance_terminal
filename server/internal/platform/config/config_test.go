@@ -42,6 +42,22 @@ malformed line without equals
 	}
 }
 
+func TestLoadAlpacaTradingBaseURL(t *testing.T) {
+	t.Run("defaults to the paper host when unset", func(t *testing.T) {
+		t.Setenv("ALPACA_TRADING_BASE_URL", "")
+		if got := Load().AlpacaTradingBaseURL; got != DefaultAlpacaTradingBaseURL {
+			t.Errorf("AlpacaTradingBaseURL = %q, want default %q", got, DefaultAlpacaTradingBaseURL)
+		}
+	})
+
+	t.Run("honors an explicit override", func(t *testing.T) {
+		t.Setenv("ALPACA_TRADING_BASE_URL", "https://api.alpaca.markets")
+		if got := Load().AlpacaTradingBaseURL; got != "https://api.alpaca.markets" {
+			t.Errorf("AlpacaTradingBaseURL = %q, want the live host", got)
+		}
+	})
+}
+
 func TestEnvFallback(t *testing.T) {
 	t.Setenv("SOME_KEY", "set")
 	if got := env("SOME_KEY", "fallback"); got != "set" {

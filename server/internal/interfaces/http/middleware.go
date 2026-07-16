@@ -22,7 +22,7 @@ func (s *Server) withLogging(next http.Handler) http.Handler {
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		start := time.Now()
 		next.ServeHTTP(rec, r)
-		s.log.InfoContext(r.Context(), "http request",
+		s.d.Log.InfoContext(r.Context(), "http request",
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", rec.status,
@@ -35,8 +35,8 @@ func (s *Server) withLogging(next http.Handler) http.Handler {
 // No-op when allowedOrigin is empty.
 func (s *Server) withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.allowedOrigin != "" {
-			w.Header().Set("Access-Control-Allow-Origin", s.allowedOrigin)
+		if s.d.AllowedOrigin != "" {
+			w.Header().Set("Access-Control-Allow-Origin", s.d.AllowedOrigin)
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 			if r.Method == http.MethodOptions {
