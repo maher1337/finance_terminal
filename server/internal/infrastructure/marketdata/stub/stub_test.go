@@ -33,6 +33,33 @@ func TestStubGetQuote(t *testing.T) {
 	}
 }
 
+func TestStubGetFundamentals(t *testing.T) {
+	tkr, _ := marketdata.NewTicker("AAPL")
+	p := New()
+
+	f, err := p.GetFundamentals(context.Background(), tkr)
+	if err != nil {
+		t.Fatalf("GetFundamentals() error = %v", err)
+	}
+	if f.Ticker != tkr {
+		t.Errorf("Ticker = %v, want %v", f.Ticker, tkr)
+	}
+	// Every figure must be positive so all valuation models apply in dev.
+	if f.EPS.Float64() <= 0 || f.BookValuePerShare.Float64() <= 0 ||
+		f.FreeCashFlowPerShare.Float64() <= 0 || f.EPSGrowth5Y <= 0 {
+		t.Errorf("fundamentals must be positive, got %+v", f)
+	}
+
+	// Deterministic: the same ticker always yields the same figures.
+	again, err := p.GetFundamentals(context.Background(), tkr)
+	if err != nil {
+		t.Fatalf("GetFundamentals() error = %v", err)
+	}
+	if again != f {
+		t.Errorf("fundamentals not deterministic: %+v vs %+v", again, f)
+	}
+}
+
 func TestStubSearchInstruments(t *testing.T) {
 	p := New()
 	ctx := context.Background()

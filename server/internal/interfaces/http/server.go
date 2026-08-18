@@ -13,6 +13,7 @@ import (
 	"finance-terminal/server/internal/application/commands"
 	"finance-terminal/server/internal/application/queries"
 	"finance-terminal/server/internal/domain/marketdata"
+	"finance-terminal/server/internal/domain/valuation"
 	"finance-terminal/server/internal/domain/watchlist"
 	"finance-terminal/server/internal/platform/id"
 )
@@ -27,6 +28,7 @@ type Deps struct {
 	GetQuote       queries.GetQuoteHandler
 	Search         queries.SearchInstrumentsHandler
 	GetBars        queries.GetBarsHandler
+	GetFairValue   queries.GetFairValueHandler
 	Watchlists     commands.WatchlistHandler
 	ListWatchlists queries.ListWatchlistsHandler
 	GetWatchlist   queries.GetWatchlistHandler
@@ -51,6 +53,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/quote/{symbol}", s.handleQuote)
 	s.mux.HandleFunc("GET /api/search", s.handleSearch)
 	s.mux.HandleFunc("GET /api/bars/{symbol}", s.handleBars)
+	s.mux.HandleFunc("GET /api/fairvalue/{symbol}", s.handleFairValue)
 
 	// Watchlists (write path = commands; reads = queries).
 	s.mux.HandleFunc("GET /api/watchlists", s.handleListWatchlists)
@@ -127,6 +130,30 @@ func (s *Server) handleBars(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusTooManyRequests, "rate limited, slow down")
 		default:
 			s.d.Log.WarnContext(r.Context(), "get bars failed", "symbol", symbol, "range", rng, "error", err)
+			writeError(w, http.StatusBadGateway, "upstream provider error")
+		}
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+// handleFairValue runs the GetFairValue query for the {symbol} path value.
+func (s *Server) handleFairValue(w http.ResponseWriter, r *http.Request) {
+	symbol := r.PathValue("symbol")
+
+	result, err := s.d.GetFairValue.Handle(r.Context(), queries.GetFairValue{Symbol: symbol})
+	if err != nil {
+		switch {
+		case errors.Is(err, marketdata.ErrSymbolNotFound):
+			writeError(w, http.StatusNotFound, "symbol not found")
+		case errors.Is(err, marketdata.ErrInvalidTicker), errors.Is(err, marketdata.ErrEmptyTicker):
+			writeError(w, http.StatusBadRequest, "invalid symbol")
+		case errors.Is(err, valuation.ErrInsufficientData):
+			writeError(w, http.StatusUnprocessableEntity, "insufficient fundamentals to estimate fair value")
+		case errors.Is(err, marketdata.ErrRateLimited):
+			writeError(w, http.StatusTooManyRequests, "rate limited, slow down")
+		default:
+			s.d.Log.WarnContext(r.Context(), "get fair value failed", "symbol", symbol, "error", err)
 			writeError(w, http.StatusBadGateway, "upstream provider error")
 		}
 		return

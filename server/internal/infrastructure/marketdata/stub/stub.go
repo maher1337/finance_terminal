@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"finance-terminal/server/internal/domain/marketdata"
+	"finance-terminal/server/internal/domain/valuation"
 )
 
 // Provider is the stub adapter. It is always healthy and makes no external calls,
@@ -19,9 +20,10 @@ type Provider struct{}
 
 // compile-time assertions that the stub satisfies the domain ports.
 var (
-	_ marketdata.Provider           = Provider{}
-	_ marketdata.InstrumentSearcher = Provider{}
-	_ marketdata.BarProvider        = Provider{}
+	_ marketdata.Provider            = Provider{}
+	_ marketdata.InstrumentSearcher  = Provider{}
+	_ marketdata.BarProvider         = Provider{}
+	_ valuation.FundamentalsProvider = Provider{}
 )
 
 // canned is a small, well-known universe the stub can "search" so the symbol
@@ -106,6 +108,25 @@ func (Provider) GetBars(_ context.Context, t marketdata.Ticker, interval marketd
 		i++
 	}
 	return bars, nil
+}
+
+// GetFundamentals returns deterministic fake fundamentals derived from the
+// ticker. Every figure is positive so all valuation models render in
+// development without a vendor.
+func (Provider) GetFundamentals(_ context.Context, t marketdata.Ticker) (valuation.Fundamentals, error) {
+	seed := tickerSeed(t.String())
+	eps := 2 + float64(seed%80)/10    // 2.0 – 9.9
+	bvps := 10 + float64(seed%300)/10 // 10.0 – 39.9
+	fcf := eps * 1.1                  // stays near earnings
+	growth := 2 + float64(seed%13)    // 2 – 14 %/yr
+	return valuation.Fundamentals{
+		Ticker:               t,
+		EPS:                  marketdata.NewMoneyFromFloat(eps),
+		BookValuePerShare:    marketdata.NewMoneyFromFloat(bvps),
+		FreeCashFlowPerShare: marketdata.NewMoneyFromFloat(fcf),
+		EPSGrowth5Y:          growth,
+		AsOf:                 time.Unix(0, 0).UTC(),
+	}, nil
 }
 
 // tickerSeed derives a small stable integer from a symbol.

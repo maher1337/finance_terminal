@@ -19,9 +19,11 @@ import (
 	"finance-terminal/server/internal/application/commands"
 	"finance-terminal/server/internal/application/queries"
 	"finance-terminal/server/internal/domain/marketdata"
+	"finance-terminal/server/internal/domain/valuation"
 	"finance-terminal/server/internal/domain/watchlist"
 	"finance-terminal/server/internal/infrastructure/cache"
 	"finance-terminal/server/internal/infrastructure/marketdata/alpaca"
+	"finance-terminal/server/internal/infrastructure/marketdata/finnhub"
 	"finance-terminal/server/internal/infrastructure/marketdata/stub"
 	"finance-terminal/server/internal/infrastructure/memory"
 	"finance-terminal/server/internal/infrastructure/postgres"
@@ -76,6 +78,18 @@ func run(log *slog.Logger) error {
 		log.Warn("no Alpaca credentials set — using stub market-data provider")
 	}
 
+	// Fundamentals (fair value) come from Finnhub — a separate vendor, since
+	// Alpaca serves prices only. Fundamentals move on a reporting cadence, so a
+	// long TTL cache fronts the adapter. Falls back to the stub without a key.
+	var fundamentals valuation.FundamentalsProvider
+	if cfg.FinnhubAPIKey != "" {
+		fundamentals = cache.NewFundamentalsCache(finnhub.New(cfg.FinnhubAPIKey), cfg.FundamentalsCacheTTL)
+		log.Info("using Finnhub fundamentals provider", "fundamentals_cache_ttl", cfg.FundamentalsCacheTTL)
+	} else {
+		fundamentals = stub.New()
+		log.Warn("no Finnhub API key set — using stub fundamentals provider")
+	}
+
 	// Connect to Postgres when reachable. Best-effort: without a database, bars
 	// are served straight from the provider (uncached) and watchlists fall back
 	// to an ephemeral in-memory store, so the app still runs. The pool lives for
@@ -95,6 +109,7 @@ func run(log *slog.Logger) error {
 	getQuoteHandler := queries.NewGetQuoteHandler(provider)
 	searchHandler := queries.NewSearchInstrumentsHandler(searcher)
 	getBarsHandler := queries.NewGetBarsHandler(bars)
+	getFairValueHandler := queries.NewGetFairValueHandler(fundamentals, provider)
 	watchlistCommands := commands.NewWatchlistHandler(watchlistRepo)
 	listWatchlistsHandler := queries.NewListWatchlistsHandler(watchlistRepo)
 	getWatchlistHandler := queries.NewGetWatchlistHandler(watchlistRepo, provider)
@@ -107,6 +122,7 @@ func run(log *slog.Logger) error {
 		GetQuote:       getQuoteHandler,
 		Search:         searchHandler,
 		GetBars:        getBarsHandler,
+		GetFairValue:   getFairValueHandler,
 		Watchlists:     watchlistCommands,
 		ListWatchlists: listWatchlistsHandler,
 		GetWatchlist:   getWatchlistHandler,

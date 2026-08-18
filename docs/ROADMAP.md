@@ -117,6 +117,11 @@ Goal: context around the numbers.
 - [ ] **P0** News provider adapter (free source) behind a port
 - [ ] **P0** Query: headlines per instrument + global feed
 - [ ] **P0** Frontend: news panel with filtering
+- [x] **P1** Fundamentals provider adapter: **Finnhub** (basic financials) behind the
+      `FundamentalsProvider` port, long-TTL cache in front, stub fallback without a key
+- [x] **P1** Fair value: domain valuation models (Graham number, P/E multiple via Graham's
+      growth formula, 5y FCF DCF) + blended range & verdict; `GET /api/fairvalue/{symbol}`;
+      frontend fair-value panel showing every model's estimate, upside, and inputs
 - [ ] **P1** Company fundamentals: profile, key stats, financial statements
 - [ ] **P1** Frontend: fundamentals/overview panel
 - [ ] **P2** Earnings calendar
@@ -187,8 +192,15 @@ Goal: production-readiness.
       the consolidated last price — acceptable for MVP, upgrade via adapter later.
 - [x] **Instrument scope:** equities only at launch.
 - [x] **Real-time transport:** WebSockets.
+- [x] **Fundamentals source: Finnhub** (free key, simple REST, basic financials cover the
+      fair-value models; commercial-friendly). Pulled forward from Phase 5 for the fair-value
+      feature. Sits behind the `FundamentalsProvider` port with a stub fallback, so SEC EDGAR
+      or FMP can be added later without touching domain/application code.
+- [x] **Fair value = multi-model, transparent.** Classic models computed in the domain
+      (Graham number, Graham growth-formula P/E multiple, 5y FCF DCF with fixed 9% discount /
+      2.5% terminal growth), blended into a range with an under/fair/over verdict (±15% band).
+      Inputs and assumptions are always surfaced in the UI — no black-box number.
 
 ## Open questions / decisions to make
 
-- [ ] Fundamentals source (Finnhub free is basic; SEC EDGAR is fully free; FMP free tier) —
-      decide at Phase 5
+- [ ] (none right now)

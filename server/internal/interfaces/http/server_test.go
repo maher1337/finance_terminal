@@ -14,6 +14,7 @@ import (
 	"finance-terminal/server/internal/application/commands"
 	"finance-terminal/server/internal/application/queries"
 	"finance-terminal/server/internal/domain/marketdata"
+	"finance-terminal/server/internal/domain/valuation"
 	"finance-terminal/server/internal/infrastructure/memory"
 )
 
@@ -29,6 +30,8 @@ type stubProvider struct {
 	searchErr error
 	barsRes   []marketdata.Bar
 	barsErr   error
+	fund      valuation.Fundamentals
+	fundErr   error
 }
 
 func (s stubProvider) Name() string               { return s.name }
@@ -41,6 +44,9 @@ func (s stubProvider) SearchInstruments(context.Context, string, int) ([]marketd
 }
 func (s stubProvider) GetBars(context.Context, marketdata.Ticker, marketdata.BarInterval, time.Time, time.Time) ([]marketdata.Bar, error) {
 	return s.barsRes, s.barsErr
+}
+func (s stubProvider) GetFundamentals(context.Context, marketdata.Ticker) (valuation.Fundamentals, error) {
+	return s.fund, s.fundErr
 }
 
 func newTestServer(p stubProvider) *Server {
@@ -55,6 +61,7 @@ func newTestServerWithWatchlists(p stubProvider, repo *memory.WatchlistRepo) *Se
 		GetQuote:       queries.NewGetQuoteHandler(p),
 		Search:         queries.NewSearchInstrumentsHandler(p),
 		GetBars:        queries.NewGetBarsHandler(p),
+		GetFairValue:   queries.NewGetFairValueHandler(p, p),
 		Watchlists:     commands.NewWatchlistHandler(repo),
 		ListWatchlists: queries.NewListWatchlistsHandler(repo),
 		GetWatchlist:   queries.NewGetWatchlistHandler(repo, p),
@@ -186,6 +193,89 @@ func TestQuoteEndpoint(t *testing.T) {
 				}
 				if body.Symbol != "AAPL" || body.Last != 150.25 {
 					t.Errorf("body = %+v", body)
+				}
+			}
+		})
+	}
+}
+
+func TestFairValueEndpoint(t *testing.T) {
+	tkr, _ := marketdata.NewTicker("AAPL")
+	at := time.Date(2026, 6, 30, 18, 0, 0, 0, time.UTC)
+	goodQuote := marketdata.NewQuote(tkr, marketdata.NewMoneyFromFloat(150.25), marketdata.NewMoneyFromFloat(148), 1000, at)
+	goodFund := valuation.Fundamentals{
+		Ticker:               tkr,
+		EPS:                  marketdata.NewMoneyFromFloat(6),
+		BookValuePerShare:    marketdata.NewMoneyFromFloat(4),
+		FreeCashFlowPerShare: marketdata.NewMoneyFromFloat(7),
+		EPSGrowth5Y:          8,
+		AsOf:                 at,
+	}
+
+	tests := []struct {
+		name     string
+		path     string
+		provider stubProvider
+		wantCode int
+	}{
+		{
+			name:     "valid assessment",
+			path:     "/api/fairvalue/AAPL",
+			provider: stubProvider{name: "stub", quote: goodQuote, fund: goodFund},
+			wantCode: http.StatusOK,
+		},
+		{
+			name:     "unknown symbol -> 404",
+			path:     "/api/fairvalue/ZZZZ",
+			provider: stubProvider{name: "stub", fundErr: marketdata.ErrSymbolNotFound},
+			wantCode: http.StatusNotFound,
+		},
+		{
+			name:     "invalid symbol -> 400",
+			path:     "/api/fairvalue/not_valid$",
+			provider: stubProvider{name: "stub"},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "insufficient fundamentals -> 422",
+			path:     "/api/fairvalue/AAPL",
+			provider: stubProvider{name: "stub", quote: goodQuote},
+			wantCode: http.StatusUnprocessableEntity,
+		},
+		{
+			name:     "rate limited -> 429",
+			path:     "/api/fairvalue/AAPL",
+			provider: stubProvider{name: "stub", fundErr: marketdata.ErrRateLimited},
+			wantCode: http.StatusTooManyRequests,
+		},
+		{
+			name:     "upstream failure -> 502",
+			path:     "/api/fairvalue/AAPL",
+			provider: stubProvider{name: "stub", fundErr: errProviderDown},
+			wantCode: http.StatusBadGateway,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := newTestServer(tc.provider)
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			rec := httptest.NewRecorder()
+			srv.Handler().ServeHTTP(rec, req)
+
+			if rec.Code != tc.wantCode {
+				t.Fatalf("status = %d, want %d (body: %s)", rec.Code, tc.wantCode, rec.Body.String())
+			}
+			if tc.wantCode == http.StatusOK {
+				var body queries.FairValueResult
+				if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+					t.Fatalf("decode: %v", err)
+				}
+				if body.Symbol != "AAPL" || len(body.Models) != 3 || body.Verdict == "" {
+					t.Errorf("body = %+v", body)
+				}
+				if body.Source != "stub" {
+					t.Errorf("Source = %q, want stub", body.Source)
 				}
 			}
 		})

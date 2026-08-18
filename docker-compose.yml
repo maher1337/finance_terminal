@@ -64,6 +64,8 @@ services:
       ALPACA_SECRET: "${ALPACA_SECRET:-}"
       ALPACA_TRADING_BASE_URL: "${ALPACA_TRADING_BASE_URL:-https://paper-api.alpaca.markets}"
       QUOTE_CACHE_TTL: "${QUOTE_CACHE_TTL:-2s}"
+      FINNHUB_API_KEY: "${FINNHUB_API_KEY:-}"
+      FUNDAMENTALS_CACHE_TTL: "${FUNDAMENTALS_CACHE_TTL:-1h}"
     expose:
       - "8080"
 

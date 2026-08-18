@@ -71,6 +71,47 @@ describe("api.quote", () => {
   });
 });
 
+describe("api.fairValue", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("requests the encoded symbol and returns the assessment", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        symbol: "BRK.B",
+        last: 100,
+        models: [{ model: "graham", fairValue: 90, upsidePercent: -10 }],
+        rangeLow: 90,
+        rangeMid: 90,
+        rangeHigh: 90,
+        verdict: "fairly_valued",
+        inputs: { eps: 6, bookValuePerShare: 4, freeCashFlowPerShare: 0, epsGrowth5y: 0 },
+        assumptions: { discountRate: 0.09, terminalGrowth: 0.025, horizonYears: 5 },
+        asOf: "2026-08-01T00:00:00Z",
+        source: "finnhub",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await api.fairValue("BRK.B");
+
+    expect(result.verdict).toBe("fairly_valued");
+    expect(result.models).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledWith("/api/fairvalue/BRK.B", expect.anything());
+  });
+
+  it("propagates a 422 as ApiError", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 422, json: async () => ({}) }),
+    );
+
+    await expect(api.fairValue("ZZZZ")).rejects.toMatchObject({ status: 422 });
+  });
+});
+
 describe("api.search", () => {
   afterEach(() => {
     vi.restoreAllMocks();

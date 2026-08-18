@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./lib/api";
 import { QuotePanel } from "./features/quote/QuotePanel";
+import { FairValuePanel } from "./features/fairvalue/FairValuePanel";
 import { ChartPanel } from "./features/chart/ChartPanel";
 import { CommandBar } from "./features/search/CommandBar";
 import { WatchlistSidebar } from "./features/watchlist/WatchlistSidebar";
@@ -71,6 +72,7 @@ export default function App() {
             {symbol && (
               <>
                 <QuotePanel symbol={symbol} />
+                <FairValuePanel symbol={symbol} />
                 <ChartPanel symbol={symbol} />
               </>
             )}

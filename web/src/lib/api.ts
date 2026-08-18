@@ -48,6 +48,43 @@ export interface BarsResult {
 export const RANGES = ["1D", "5D", "1M", "6M", "1Y", "5Y"] as const;
 export type Range = (typeof RANGES)[number];
 
+/** Mirrors queries.FairValueModel in the Go backend. */
+export interface FairValueModel {
+  model: "graham" | "pe_multiple" | "dcf";
+  fairValue: number;
+  upsidePercent: number;
+}
+
+/** Mirrors queries.FairValueInputs. */
+export interface FairValueInputs {
+  eps: number;
+  bookValuePerShare: number;
+  freeCashFlowPerShare: number;
+  epsGrowth5y: number;
+}
+
+/** Mirrors queries.FairValueAssumptions. */
+export interface FairValueAssumptions {
+  discountRate: number;
+  terminalGrowth: number;
+  horizonYears: number;
+}
+
+/** Mirrors queries.FairValueResult in the Go backend. */
+export interface FairValueResult {
+  symbol: string;
+  last: number;
+  models: FairValueModel[];
+  rangeLow: number;
+  rangeMid: number;
+  rangeHigh: number;
+  verdict: "undervalued" | "fairly_valued" | "overvalued";
+  inputs: FairValueInputs;
+  assumptions: FairValueAssumptions;
+  asOf: string; // RFC3339, empty when unknown
+  source: string; // fundamentals vendor, e.g. "finnhub"; "stub" = synthetic
+}
+
 /** Mirrors queries.WatchlistSummary. */
 export interface WatchlistSummary {
   id: string;
@@ -139,6 +176,14 @@ export const api = {
   bars(symbol: string, range: Range, signal?: AbortSignal): Promise<BarsResult> {
     return getJSON<BarsResult>(
       `/api/bars/${encodeURIComponent(symbol)}?range=${encodeURIComponent(range)}`,
+      signal,
+    );
+  },
+
+  /** Fetches the fair-value assessment (model estimates + blended range) for a symbol. */
+  fairValue(symbol: string, signal?: AbortSignal): Promise<FairValueResult> {
+    return getJSON<FairValueResult>(
+      `/api/fairvalue/${encodeURIComponent(symbol)}`,
       signal,
     );
   },

@@ -34,6 +34,13 @@ type Config struct {
 	// zero/negative value disables caching. Kept short so quotes stay fresh
 	// while bursts and repeated lookups are deduplicated.
 	QuoteCacheTTL time.Duration
+	// FinnhubAPIKey configures the Finnhub fundamentals adapter (fair value).
+	// Empty falls back to the stub, as with Alpaca.
+	FinnhubAPIKey string
+	// FundamentalsCacheTTL is how long fundamentals are cached in front of the
+	// provider. Fundamentals change on a reporting cadence, so this is long. A
+	// zero/negative value disables caching.
+	FundamentalsCacheTTL time.Duration
 }
 
 // DefaultAlpacaTradingBaseURL is Alpaca's paper trading host. Override with
@@ -42,6 +49,9 @@ const DefaultAlpacaTradingBaseURL = "https://paper-api.alpaca.markets"
 
 // DefaultQuoteCacheTTL is the default quote cache lifetime.
 const DefaultQuoteCacheTTL = 2 * time.Second
+
+// DefaultFundamentalsCacheTTL is the default fundamentals cache lifetime.
+const DefaultFundamentalsCacheTTL = time.Hour
 
 // Load reads configuration from the environment, applying sensible development
 // defaults so the server runs out of the box. A .env file (searched in the
@@ -58,6 +68,8 @@ func Load() Config {
 		AlpacaSecret:         env("ALPACA_SECRET", ""),
 		AlpacaTradingBaseURL: env("ALPACA_TRADING_BASE_URL", DefaultAlpacaTradingBaseURL),
 		QuoteCacheTTL:        envDuration("QUOTE_CACHE_TTL", DefaultQuoteCacheTTL),
+		FinnhubAPIKey:        env("FINNHUB_API_KEY", ""),
+		FundamentalsCacheTTL: envDuration("FUNDAMENTALS_CACHE_TTL", DefaultFundamentalsCacheTTL),
 	}
 }
 
